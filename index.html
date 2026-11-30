@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAM — Sharpness-Aware Minimization | CS115 Interactive Math Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Optional KaTeX when online; graceful native HTML/Unicode math fallback when offline -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">CS115</div>
+        <div>
+          <h1>Sharpness-Aware Minimization (SAM)</h1>
+          <p class="subtitle">Foret et al. (ICLR 2021) &bull; Interactive Math &amp; Algorithm Lab</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Demo Tabs">
+        <button class="tab-btn active" data-tab="tab1" role="tab" aria-selected="true">
+          <span class="tab-num">1</span> Hình học Thuật toán (Eq. 1–3)
+        </button>
+        <button class="tab-btn" data-tab="tab2" role="tab" aria-selected="false">
+          <span class="tab-num">2</span> Mạng Nơ-ron thật &amp; Nhiễu nhãn
+        </button>
+        <button class="tab-btn" data-tab="tab3" role="tab" aria-selected="false">
+          <span class="tab-num">3</span> Chặn PAC-Bayes (Theorem 2)
+        </button>
+      </nav>
+      <div class="header-actions">
+        <button id="themeToggle" class="icon-btn" title="Chuyển chế độ Sáng / Tối (máy chiếu)">
+          <span id="themeIcon">&#9790;</span> <span id="themeLabel">Chế độ Tối</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: GEOMETRY & ALGORITHM ==================== -->
+    <section id="tab1" class="tab-panel active">
+      <div class="preset-bar card">
+        <div class="preset-label">Kịch bản thuyết trình nhanh (1-click):</div>
+        <div class="preset-buttons">
+          <button class="preset-btn active" data-preset="t1_manifold">1. SGD kẹt nhọn vs SAM phẳng (Alg. 1)</button>
+          <button class="preset-btn" data-preset="t1_fig2">2. Phóng to Figure 2 (từng bước)</button>
+          <button class="preset-btn" data-preset="t1_dualnorm">3. Chuẩn p=2 vs p=&infin; vs p=1 (Đa tạp xoay)</button>
+          <button class="preset-btn" data-preset="t1_secondorder">4. Bậc 1 (Eq. 3) vs Bậc 2 (HVP)</button>
+        </div>
+      </div>
+
+      <div class="lab-grid-t1">
+        <!-- Left Sidebar Controls -->
+        <aside class="controls card">
+          <div class="card-head">
+            <h2>Tham số &amp; Điều khiển</h2>
+            <span class="badge">Algorithm 1 thuần (không momentum)</span>
+          </div>
+
+          <div class="control-group">
+            <label for="t1Landscape">Bề mặt Loss L(w₁, w₂)</label>
+            <select id="t1Landscape">
+              <option value="manifold">Đa tạp Loss=0: Nhọn &rarr; Phẳng (Default)</option>
+              <option value="rotated">Đa tạp xoay 35&deg; (Thấy rõ Dual Norm)</option>
+              <option value="doublewell">Double-Well: Hố nhọn vs Thung lũng rộng</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="t1Norm">Chuẩn hình cầu nhiễu p (Eq. 2): <strong id="t1NormVal">p = 2 (L₂)</strong></label>
+            <select id="t1Norm">
+              <option value="2">p = 2 (Hình tròn L₂ — Mặc định)</option>
+              <option value="inf">p = &infin; (Hình vuông L&infin; — sign)</option>
+              <option value="1">p = 1 (Hình thoi L₁ — thưa 1 trục)</option>
+              <option value="random">Nhiễu ngẫu nhiên trên cầu L₂</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t1Rho">Bán kính lân cận &rho;</label>
+              <span class="mono-val" id="t1RhoVal">0.45</span>
+            </div>
+            <input id="t1Rho" type="range" min="0.05" max="0.80" step="0.05" value="0.45" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t1Lr">Tốc độ học &eta; (lr)</label>
+              <span class="mono-val" id="t1LrVal">0.10</span>
+            </div>
+            <input id="t1Lr" type="range" min="0.02" max="0.20" step="0.01" value="0.10" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t1Pga">Số bước tối ưu trong PGA (K)</label>
+              <span class="mono-val" id="t1PgaVal">1 (Taylor)</span>
+            </div>
+            <input id="t1Pga" type="range" min="1" max="6" step="1" value="1" />
+          </div>
+
+          <div class="control-group checkbox-row">
+            <input id="t1ShowSecondOrder" type="checkbox" />
+            <label for="t1ShowSecondOrder">Hiện quỹ đạo Bậc 2 chính xác (kèm HVP)</label>
+          </div>
+
+          <div class="transport-bar">
+            <button id="t1PlayBtn" class="primary-btn">&#9654; Chạy / Tạm dừng</button>
+            <button id="t1StepBtn" class="secondary-btn">+1 Bước</button>
+            <button id="t1ResetBtn" class="secondary-btn">&#8634; Đặt lại</button>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t1StepSlider">Kéo xem từng bước t</label>
+              <span class="mono-val" id="t1StepVal">0 / 140</span>
+            </div>
+            <input id="t1StepSlider" type="range" min="0" max="140" step="1" value="0" />
+          </div>
+
+          <div class="math-box" id="t1FormulaBox">
+            <div class="math-title">Công thức đang kích hoạt</div>
+            <div class="formula-line">min<sub>w</sub> max<sub>‖&epsilon;‖<sub>p</sub> &le; &rho;</sub> L(w + &epsilon;)</div>
+            <div class="formula-line" id="t1DualFormula">&epsilon;&#770;(w) = &rho; &middot; &nabla;L(w) / ‖&nabla;L(w)‖<sub>2</sub></div>
+            <div class="formula-line" id="t1UpdateFormula">w<sub>t+1</sub> = w<sub>t</sub> &minus; &eta; &nabla;L(w<sub>t</sub> + &epsilon;&#770;)</div>
+          </div>
+
+          <p class="hint-text">Mẹo: Click trực tiếp lên bản đồ đường đồng mức để thả điểm khởi tạo <strong>w₀</strong> mới!</p>
+        </aside>
+
+        <!-- Main Visual Area -->
+        <div class="visuals-t1">
+          <div class="metrics-strip">
+            <div class="metric-card sgd">
+              <div class="m-label">SGD tại bước t</div>
+              <div class="m-main" id="t1SgdLoss">L = 0.000</div>
+              <div class="m-sub" id="t1SgdLam">&lambda;<sub>max</sub> = 0.00 &bull; Sharp = 0.00</div>
+            </div>
+            <div class="metric-card sam">
+              <div class="m-label">SAM (Bậc 1) tại bước t</div>
+              <div class="m-main" id="t1SamLoss">L = 0.000</div>
+              <div class="m-sub" id="t1SamLam">&lambda;<sub>max</sub> = 0.00 &bull; Sharp = 0.00</div>
+            </div>
+            <div class="metric-card info">
+              <div class="m-label">Hình học Bậc 1 vs Bậc 2</div>
+              <div class="m-main" id="t1CosSim">cos(g₁, g<sub>full</sub>) = 1.000</div>
+              <div class="m-sub" id="t1SharpRatio">Tỉ lệ độ cong SGD/SAM: 1.0&times;</div>
+            </div>
+          </div>
+
+          <div class="canvas-row-2">
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Bản đồ đường đồng mức &amp; Quỹ đạo (Click để đặt w₀)</h3>
+                <div class="legend-inline">
+                  <span class="dot sgd"></span> SGD
+                  <span class="dot sam"></span> SAM (Eq. 3)
+                  <span class="dot second" id="t1Legend2nd" style="display:none;"></span><span id="t1Legend2ndTxt" style="display:none;"> SAM Bậc 2</span>
+                </div>
+              </div>
+              <canvas id="t1ContourCanvas"></canvas>
+            </div>
+
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Phóng to Figure 2 &amp; Quả cầu Dual Norm L<sub>p</sub></h3>
+                <span class="badge">w<sub>t</sub> &rarr; w<sub>adv</sub> &rarr; w<sub>t+1</sub></span>
+              </div>
+              <canvas id="t1ZoomCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="canvas-row-2">
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Bề mặt Loss 3D (Kéo chuột để xoay 360&deg;)</h3>
+                <span class="badge">60fps Pure Canvas</span>
+              </div>
+              <canvas id="t1Surface3DCanvas"></canvas>
+            </div>
+
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Diễn biến Độ cong &lambda;<sub>max</sub> &amp; Sharpness theo bước t</h3>
+                <span class="badge">Thấp hơn = Phẳng hơn</span>
+              </div>
+              <canvas id="t1CurveCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: LIVE NEURAL NET & LABEL NOISE ==================== -->
+    <section id="tab2" class="tab-panel">
+      <div class="preset-bar card">
+        <div class="preset-label">Kịch bản thí nghiệm mạng nơ-ron thật:</div>
+        <div class="preset-buttons">
+          <button class="preset-btn active" data-preset="t2_clean">1. Dữ liệu sạch (Two Moons)</button>
+          <button class="preset-btn" data-preset="t2_noise35">2. Nhiễu nhãn 35% (Chống học vẹt!)</button>
+          <button class="preset-btn" data-preset="t2_msharp">3. So sánh m-Sharpness (m=8 vs Full)</button>
+        </div>
+      </div>
+
+      <div class="lab-grid-t2">
+        <aside class="controls card">
+          <div class="card-head">
+            <h2>Mạng MLP 2D (697 tham số)</h2>
+            <span class="badge">2 &rarr; 24 &rarr; 24 &rarr; 1 (tanh)</span>
+          </div>
+
+          <div class="control-group">
+            <label for="t2Dataset">Bộ dữ liệu 2D</label>
+            <select id="t2Dataset">
+              <option value="moons">Two Moons (2 trăng khuyết)</option>
+              <option value="circles">Concentric Circles (2 vòng tròn)</option>
+              <option value="spiral">Two Spirals (Xoắn ốc khó)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t2Noise">Tỉ lệ nhiễu nhãn Train (Label Noise)</label>
+              <span class="mono-val" id="t2NoiseVal">0%</span>
+            </div>
+            <input id="t2Noise" type="range" min="0" max="45" step="5" value="0" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t2Rho">Bán kính SAM &rho;</label>
+              <span class="mono-val" id="t2RhoVal">0.25</span>
+            </div>
+            <input id="t2Rho" type="range" min="0.02" max="0.50" step="0.01" value="0.25" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t2Lr">Tốc độ học &eta;</label>
+              <span class="mono-val" id="t2LrVal">0.55</span>
+            </div>
+            <input id="t2Lr" type="range" min="0.10" max="0.90" step="0.05" value="0.55" />
+          </div>
+
+          <div class="control-group">
+            <label for="t2MSize">Micro-batch m (m-Sharpness, Sec. 4.1)</label>
+            <select id="t2MSize">
+              <option value="0">Full-batch (m = N, chuẩn Algorithm 1)</option>
+              <option value="32">m = 32 (Trung bình 5–6 khối)</option>
+              <option value="8">m = 8 (m-Sharpness mịn)</option>
+            </select>
+          </div>
+
+          <div class="control-group checkbox-row">
+            <input id="t2HighlightNoisy" type="checkbox" checked />
+            <label for="t2HighlightNoisy">Đánh dấu vòng tròn các điểm bị tráo nhãn sai</label>
+          </div>
+
+          <div class="transport-bar">
+            <button id="t2TrainBtn" class="primary-btn">&#9654; Train / Tạm dừng</button>
+            <button id="t2ResetBtn" class="secondary-btn">&#8634; Khởi tạo lại</button>
+          </div>
+
+          <div class="math-box">
+            <div class="math-title">Đo độ nhọn bằng Hessian Power Iteration</div>
+            <div class="formula-line">Hv &approx; [&nabla;L(w + &delta;v) &minus; &nabla;L(w &minus; &delta;v)] / (2&delta;)</div>
+            <div class="formula-line">Điểm bị nhiễu nhãn tạo gai nhọn cục bộ &rarr; SAM phạt gai nhọn, giữ biên mượt!</div>
+          </div>
+        </aside>
+
+        <div class="visuals-t2">
+          <div class="metrics-strip">
+            <div class="metric-card sgd">
+              <div class="m-label">SGD (Chuẩn) — Epoch <span id="t2EpochA">0</span></div>
+              <div class="m-main" id="t2SgdTest">Test Sạch: --%</div>
+              <div class="m-sub" id="t2SgdSub">Train: --% &bull; &lambda;<sub>max</sub>: --</div>
+            </div>
+            <div class="metric-card sam">
+              <div class="m-label">SAM (Cùng khởi tạo) — Epoch <span id="t2EpochB">0</span></div>
+              <div class="m-main" id="t2SamTest">Test Sạch: --%</div>
+              <div class="m-sub" id="t2SamSub">Train: --% &bull; &lambda;<sub>max</sub>: --</div>
+            </div>
+            <div class="metric-card info">
+              <div class="m-label">Chênh lệch tổng quát hóa</div>
+              <div class="m-main" id="t2AccGap">+0.0% Test Acc</div>
+              <div class="m-sub" id="t2HessGap">Độ nhọn &lambda;<sub>max</sub> SGD / SAM: --</div>
+            </div>
+          </div>
+
+          <div class="canvas-row-2">
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Ranh giới quyết định: SGD</h3>
+                <span class="badge danger" id="t2SgdBadge">Dễ học vẹt điểm nhiễu</span>
+              </div>
+              <canvas id="t2SgdCanvas"></canvas>
+            </div>
+
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Ranh giới quyết định: SAM</h3>
+                <span class="badge success" id="t2SamBadge">Biên mượt, kháng nhiễu</span>
+              </div>
+              <canvas id="t2SamCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="canvas-row-2">
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Clean Test Accuracy (%) theo Epoch</h3>
+                <span class="badge">Đo trên tập Test 100% sạch</span>
+              </div>
+              <canvas id="t2AccChart"></canvas>
+            </div>
+
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Trị riêng Hessian lớn nhất &lambda;<sub>max</sub> theo Epoch</h3>
+                <span class="badge">Đo độ nhọn thực của mạng</span>
+              </div>
+              <canvas id="t2HessChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PAC-BAYES BOUND ==================== -->
+    <section id="tab3" class="tab-panel">
+      <div class="preset-bar card">
+        <div class="preset-label">Kịch bản định lý PAC-Bayesian:</div>
+        <div class="preset-buttons">
+          <button class="preset-btn active" data-preset="t3_ucurve">1. Cân bằng chữ U theo &rho;*</button>
+          <button class="preset-btn" data-preset="t3_weightdecay">2. Tăng ‖w‖₂ (Lý do cần Weight Decay)</button>
+        </div>
+      </div>
+
+      <div class="lab-grid-t3">
+        <aside class="controls card">
+          <div class="card-head">
+            <h2>Tham số Theorem 2 (Eq. 4)</h2>
+            <span class="badge">Appendix A.1</span>
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t3Rho">Bán kính &rho; (lân cận SAM)</label>
+              <span class="mono-val" id="t3RhoVal">0.35</span>
+            </div>
+            <input id="t3Rho" type="range" min="0.05" max="0.80" step="0.01" value="0.35" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t3WNorm">Chuẩn trọng số ‖w‖₂</label>
+              <span class="mono-val" id="t3WNormVal">3.0</span>
+            </div>
+            <input id="t3WNorm" type="range" min="0.5" max="15.0" step="0.5" value="3.0" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t3N">Cỡ mẫu huấn luyện n (×1,000)</label>
+              <span class="mono-val" id="t3NVal">50k</span>
+            </div>
+            <input id="t3N" type="range" min="5" max="150" step="5" value="50" />
+          </div>
+
+          <div class="control-group">
+            <div class="slider-row">
+              <label for="t3K">Số chiều hiệu dụng k</label>
+              <span class="mono-val" id="t3KVal">1500</span>
+            </div>
+            <input id="t3K" type="range" min="200" max="5000" step="100" value="1500" />
+          </div>
+
+          <div class="transport-bar">
+            <button id="t3ResampleBtn" class="primary-btn">&#9850; Lấy mẫu Gaussian mới</button>
+          </div>
+
+          <div class="math-box">
+            <div class="math-title">Theorem 1 &amp; 2 (Foret et al., 2021)</div>
+            <div class="formula-line">L<sub>D</sub>(w) &le; max<sub>‖&epsilon;‖₂&le;&rho;</sub> L<sub>S</sub>(w+&epsilon;) + h(‖w‖₂&sup2;/&rho;&sup2;)</div>
+            <div class="formula-line">Hậu nghiệm Q = N(w, &sigma;&sup2;I) với &sigma; chọn theo bất đẳng thức &chi;&sup2; Laurent-Massart để P(‖&epsilon;‖₂ &le; &rho;) &ge; 1 &minus; 1/&radic;n.</div>
+          </div>
+        </aside>
+
+        <div class="visuals-t3">
+          <div class="metrics-strip">
+            <div class="metric-card sgd">
+              <div class="m-label">Cực tiểu Nhọn (Sharp)</div>
+              <div class="m-main" id="t3SharpStats">E[L] = -- | Worst = --</div>
+              <div class="m-sub" id="t3SharpBound">Chặn trên PAC-Bayes: --</div>
+            </div>
+            <div class="metric-card sam">
+              <div class="m-label">Cực tiểu Phẳng (Flat)</div>
+              <div class="m-main" id="t3FlatStats">E[L] = -- | Worst = --</div>
+              <div class="m-sub" id="t3FlatBound">Chặn trên PAC-Bayes: --</div>
+            </div>
+            <div class="metric-card info">
+              <div class="m-label">Số hạng độ phức tạp h(‖w‖₂&sup2;/&rho;&sup2;)</div>
+              <div class="m-main" id="t3CompVal">h = --</div>
+              <div class="m-sub" id="t3RhoOpt">Điểm tối ưu lý thuyết &rho;* &approx; --</div>
+            </div>
+          </div>
+
+          <div class="canvas-row-2">
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Đám mây nhiễu Gaussian N(w, &sigma;&sup2;I) quanh cực tiểu Nhọn vs Phẳng</h3>
+                <span class="badge">M = 140 mẫu Monte Carlo</span>
+              </div>
+              <canvas id="t3CloudCanvas"></canvas>
+            </div>
+
+            <div class="card canvas-card">
+              <div class="card-head">
+                <h3>Đánh đổi hình chữ U của Chặn trên PAC-Bayes theo &rho;</h3>
+                <span class="badge">Thang log theo &rho;</span>
+              </div>
+              <canvas id="t3BoundCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>CS115 &bull; Sharpness-Aware Minimization Interactive Math Demo &bull; Chạy 100% offline trên trình duyệt</span>
+    <span>Tham chiếu PyTorch: <code>sam_reference.py</code></span>
+  </footer>
+
+  <script src="js/math_engine.js"></script>
+  <script src="js/renderers.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
